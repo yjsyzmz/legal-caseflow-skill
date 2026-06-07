@@ -1,0 +1,6 @@
+case_id,route,file_stub,expected_output,privacy
+SYN-001,pdf_extract,合成起诉状.pdf,提取字段.json,synthetic
+SYN-002,table_clean,合成案件表.xlsx,清洗后案件表.xlsx,synthetic
+SYN-003,contract_generate,合成交易条款.md,合同初稿.md,synthetic
+SYN-004,case_ledger,合成案件记录.json,案件台账.xlsx,synthetic
+SYN-005,document_packaging,合成案件文件夹,材料清单.md,synthetic

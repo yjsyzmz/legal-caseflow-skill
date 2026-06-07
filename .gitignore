@@ -1,0 +1,7 @@
+/private_cases/
+/raw_cases/
+/client_data/
+*.tmp
+~$*
+eval_report.md
+__pycache__/

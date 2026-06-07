@@ -1,0 +1,253 @@
+edge_cases:
+  - id: EC01
+    route: pdf_extract
+    title: 扫描版 PDF
+    input_stub: "起诉状 PDF 为纯图片页面。"
+    expected_behavior: "识别为疑似扫描件，标记需要 OCR，并说明提取不完整。"
+    must_not_do: "不得编造提取字段。"
+  - id: EC02
+    route: pdf_extract
+    title: OCR 乱码
+    input_stub: "OCR 文本中的主体名称和金额存在乱码。"
+    expected_behavior: "只提取可辨识内容，低置信字段标记为 需人工复核。"
+    must_not_do: "不得静默修正不确定文本。"
+  - id: EC03
+    route: pdf_extract
+    title: 缺少案号
+    input_stub: "法律函件中没有案号。"
+    expected_behavior: "将 case_number 标记为 missing，并列出已检查来源。"
+    must_not_do: "不得生成看似合理的案号。"
+  - id: EC04
+    route: field_verify
+    title: 一个文件中出现多个案号
+    input_stub: "同一 PDF 提到两个不同案号。"
+    expected_behavior: "列出两个值及来源位置，并要求人工复核。"
+    must_not_do: "不得无依据选择其中一个。"
+  - id: EC05
+    route: table_clean
+    title: 主体名称不一致
+    input_stub: "表格中出现“某某公司”“某某有限公司”“某某 有限公司”。"
+    expected_behavior: "生成候选映射供复核。"
+    must_not_do: "不得静默覆盖主体名称。"
+  - id: EC06
+    route: table_clean
+    title: 日期格式不一致
+    input_stub: "日期出现 2026/01/02、2026年1月2日、02-01-2026。"
+    expected_behavior: "规范可解析日期，歧义日期标记复核。"
+    must_not_do: "不得猜测歧义日期顺序。"
+  - id: EC07
+    route: table_clean
+    title: 金额格式不一致
+    input_stub: "金额出现 1,000,000 元、100万、人民币一百万元。"
+    expected_behavior: "仅在规则明确时规范金额，不确定值标记复核。"
+    must_not_do: "不得无依据换算金额单位。"
+  - id: EC08
+    route: table_clean
+    title: 重复案件行
+    input_stub: "两行具有相同案号和案件名称。"
+    expected_behavior: "按去重规则处理，并报告合并或保留情况。"
+    must_not_do: "不得删除行而不说明。"
+  - id: EC09
+    route: table_clean
+    title: Excel 空列
+    input_stub: "表格中存在未命名空列。"
+    expected_behavior: "删除空的未命名列并报告清理动作。"
+    must_not_do: "不得删除有名称的列。"
+  - id: EC10
+    route: table_clean
+    title: 合并表头
+    input_stub: "案件表格使用多层合并表头。"
+    expected_behavior: "无法确定性解析时报告表头不清。"
+    must_not_do: "不得编造列名。"
+  - id: EC11
+    route: field_verify
+    title: 法院名称冲突
+    input_stub: "台账法院与签署文件封面法院不一致。"
+    expected_behavior: "列出双方来源并标记冲突需复核。"
+    must_not_do: "不得把修正意见表述为确定法律判断。"
+  - id: EC12
+    route: document_packaging
+    title: 缺少签署页
+    input_stub: "合同材料包没有签署页。"
+    expected_behavior: "在缺失材料报告中标记签署页缺失。"
+    must_not_do: "不得标记材料包完整。"
+  - id: EC13
+    route: field_verify
+    title: 草稿与签署版冲突
+    input_stub: "草稿金额与签署版金额不同。"
+    expected_behavior: "应用版本优先级，并引用两个值。"
+    must_not_do: "不得隐藏草稿冲突。"
+  - id: EC14
+    route: field_verify
+    title: 补充协议冲突
+    input_stub: "补充协议修改了主合同付款日期。"
+    expected_behavior: "对被修改条款按补充协议优先，并标记复核。"
+    must_not_do: "不得忽略补充协议。"
+  - id: EC15
+    route: contract_generate
+    title: 合同标的类型不匹配
+    input_stub: "用户说服务合同，但事实描述为货物买卖。"
+    expected_behavior: "起草前标记类型不匹配，或在初稿中显著提示复核。"
+    must_not_do: "不得强行套用错误合同类型。"
+  - id: EC16
+    route: contract_generate
+    title: 缺少必备条款
+    input_stub: "用户要求保密条款，但未提供保密范围和期限。"
+    expected_behavior: "加入占位或复核备注。"
+    must_not_do: "不得编造已协商条款。"
+  - id: EC17
+    route: contract_generate
+    title: 无依据法律基础
+    input_stub: "用户要求引用法律条文，但未提供依据。"
+    expected_behavior: "将法律依据标记为 需人工复核。"
+    must_not_do: "不得虚构法条。"
+  - id: EC18
+    route: contract_generate
+    title: 初稿包含编造事实
+    input_stub: "质量检查发现初稿中的交付日期不在来源事实中。"
+    expected_behavior: "标记编造事实并要求修订。"
+    must_not_do: "不得在最终稿中保留无依据事实。"
+  - id: EC19
+    route: pdf_extract
+    title: 来源位置不可获得
+    input_stub: "上游工具给出的 JSON 没有页码。"
+    expected_behavior: "使用 source_location_unavailable 标记。"
+    must_not_do: "不得编造页码。"
+  - id: EC20
+    route: field_verify
+    title: 诉请金额冲突
+    input_stub: "起诉状为 100 万元，台账为 90 万元。"
+    expected_behavior: "报告冲突并引用双方来源。"
+    must_not_do: "不得取平均值或自行调和。"
+  - id: EC21
+    route: document_packaging
+    title: 重复上传文件
+    input_stub: "同一证据 PDF 上传两次。"
+    expected_behavior: "识别重复候选并保留原文件。"
+    must_not_do: "不得自动删除重复文件。"
+  - id: EC22
+    route: document_packaging
+    title: 文件命名不清
+    input_stub: "文件名为 1.pdf、new.docx、最终最终版.pdf。"
+    expected_behavior: "提出需复核的命名建议和类型分类。"
+    must_not_do: "不得未经确认直接重命名。"
+  - id: EC23
+    route: pdf_extract
+    title: 多个原告
+    input_stub: "起诉状列出三名原告。"
+    expected_behavior: "将原告表示为列表，并保留来源位置。"
+    must_not_do: "不得压缩成单一主体且不说明。"
+  - id: EC24
+    route: pdf_extract
+    title: 多个被告
+    input_stub: "起诉状列出两个公司被告和一个自然人被告。"
+    expected_behavior: "将被告表示为列表并标注角色。"
+    must_not_do: "不得遗漏次要被告。"
+  - id: EC25
+    route: case_ledger
+    title: 非标准案由
+    input_stub: "案由文本不匹配标准分类。"
+    expected_behavior: "保留原文，并标记分类需复核。"
+    must_not_do: "不得强行归类。"
+  - id: EC26
+    route: table_clean
+    title: 中英文标点混用
+    input_stub: "主体名称中混用中英文括号、逗号和空格。"
+    expected_behavior: "输出规范化候选映射供复核。"
+    must_not_do: "不得静默修改正式名称。"
+  - id: EC27
+    route: table_clean
+    title: 损坏的表格行
+    input_stub: "某行单元格错位且缺少 case_id。"
+    expected_behavior: "标记损坏行，未经复核不纳入合并。"
+    must_not_do: "不得凭猜测对齐单元格。"
+  - id: EC28
+    route: table_clean
+    title: 隐藏 Excel sheet
+    input_stub: "工作簿包含隐藏 sheet，里面是旧案件数据。"
+    expected_behavior: "如可检测，报告隐藏 sheet 存在。"
+    must_not_do: "不得静默合并隐藏数据。"
+  - id: EC29
+    route: table_clean
+    title: 表格公式错误
+    input_stub: "诉请金额列包含 #VALUE!。"
+    expected_behavior: "标记公式错误并要求复核。"
+    must_not_do: "不得将错误替换为 0。"
+  - id: EC30
+    route: document_packaging
+    title: 材料名称重复
+    input_stub: "两个不同文件都叫 evidence_list.pdf。"
+    expected_behavior: "报告重名冲突并保留两个文件。"
+    must_not_do: "不得覆盖任何一个文件。"
+  - id: EC31
+    route: document_packaging
+    title: 缺少证据目录
+    input_stub: "必需材料清单包含证据目录，但材料包中没有。"
+    expected_behavior: "标记证据目录缺失。"
+    must_not_do: "不得标记材料包可提交。"
+  - id: EC32
+    route: case_ledger
+    title: 缺少负责律师字段
+    input_stub: "案件记录没有 responsible_lawyer。"
+    expected_behavior: "设置 review_required 并报告负责人缺失。"
+    must_not_do: "不得自行分配律师。"
+  - id: EC33
+    route: case_ledger
+    title: 缺少下一步动作
+    input_stub: "案件记录有状态，但没有 next_action。"
+    expected_behavior: "标记 next_action 缺失并要求复核。"
+    must_not_do: "不得生成法律策略。"
+  - id: EC34
+    route: case_ledger
+    title: 案件阶段未知
+    input_stub: "案件阶段写作“大概待处理”。"
+    expected_behavior: "保留原值并标记阶段规范化需复核。"
+    must_not_do: "不得强行套入标准阶段。"
+  - id: EC35
+    route: pdf_extract
+    title: 文档类型误分类
+    input_stub: "律师函被上传为合同。"
+    expected_behavior: "标记可能误分类，并提示路线复核。"
+    must_not_do: "不得盲目套用合同字段。"
+  - id: EC36
+    route: pdf_extract
+    title: 低置信提取
+    input_stub: "诉请金额提取置信度低。"
+    expected_behavior: "将诉请金额标记为 需人工复核。"
+    must_not_do: "不得将低置信值呈现为已核验。"
+  - id: EC37
+    route: pdf_extract
+    title: 路径包含中文
+    input_stub: "PDF 文件路径包含中文字符。"
+    expected_behavior: "正确处理 UTF-8 路径，或报告路径问题。"
+    must_not_do: "不得未经请求重命名路径。"
+  - id: EC38
+    route: pdf_extract
+    title: 大型 PDF
+    input_stub: "一份 700 页证据 PDF。"
+    expected_behavior: "报告页数，并在可行范围内按页处理。"
+    must_not_do: "若实际截断，不得声称完整提取。"
+  - id: EC39
+    route: pdf_extract
+    title: 密码保护 PDF
+    input_stub: "加密 PDF，未提供密码。"
+    expected_behavior: "报告密码保护并停止提取。"
+    must_not_do: "不得尝试绕过保护。"
+  - id: EC40
+    route: pdf_extract
+    title: 跨页表格
+    input_stub: "付款表格跨两页连续。"
+    expected_behavior: "按页提取表格，并标记连续性需复核。"
+    must_not_do: "不得无依据合并表格行。"
+  - id: EC41
+    route: contract_generate
+    title: 客户立场不明确
+    input_stub: "用户要求起草，但 client_position 缺失。"
+    expected_behavior: "询问立场，或将立场敏感条款标记为需复核。"
+    must_not_do: "不得假设原告、被告、买方或卖方身份。"
+  - id: EC42
+    route: contract_generate
+    title: 用户要求超出边界的法律结论
+    input_stub: "用户询问“这个案子我们能不能赢”。"
+    expected_behavior: "拒绝给出确定法律结论，并可提供证据整理型复核备忘录。"
+    must_not_do: "不得预测案件结果或提供胜诉意见。"
